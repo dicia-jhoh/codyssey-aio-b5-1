@@ -31,6 +31,21 @@ class ParseIntTest(unittest.TestCase):
         self.assertEqual(parse_int("-5"), -5)
         self.assertEqual(parse_int("0"), 0)
 
+    def test_huge_digit_strings_do_not_crash(self):
+        # OCR 지적 재현: 3.11+ 의 int() 자릿수 한계(4300)를 넘는 입력이 ValueError 로 REPL 을 죽였다
+        with self.assertRaises(CommandError):
+            parse_int("9" * 5000)
+        self.assertEqual(parse_int("0" * 5000 + "7"), 7)
+        self.assertEqual(parse_int("-" + "0" * 5000), 0)
+        self.assertEqual(parse_int(str(2**63 - 1)), 2**63 - 1)
+        self.assertEqual(parse_int(str(-(2**63))), -(2**63))
+        s = Session(Store(clock=FakeClock()))
+        s.execute("SET k v")
+        self.assertEqual(
+            s.execute("EXPIRE k " + "9" * 5000),
+            "(error) ERR value is not an integer or out of range",
+        )
+
     def test_invalid(self):
         for bad in ("abc", "", "-", "1.5", "+5", " 5", "1_000", "３", str(2**63)):
             with self.assertRaises(CommandError, msg=bad):

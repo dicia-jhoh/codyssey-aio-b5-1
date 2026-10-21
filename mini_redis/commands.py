@@ -100,7 +100,14 @@ def parse_int(text):
     for ch in body:
         if ch < "0" or ch > "9":
             raise CommandError(ERR_NOT_INTEGER)
-    value = int(text)
+    # 64비트 정수는 최대 19자리다. 그보다 길면 int() 에 넘기기 전에 거부한다 — 파이썬 3.11+ 는
+    # 4300자리가 넘는 문자열을 int() 하면 ValueError 를 내서 REPL 이 죽는다(OCR 지적 재현).
+    digits = body.lstrip("0") or "0"  # 0 만 수천 개인 입력도 int() 한계에 걸리지 않게
+    if len(digits) > 19:
+        raise CommandError(ERR_NOT_INTEGER)
+    value = int(digits)
+    if text.startswith("-"):
+        value = -value
     if value < INT64_MIN or value > INT64_MAX:
         raise CommandError(ERR_NOT_INTEGER)
     return value
