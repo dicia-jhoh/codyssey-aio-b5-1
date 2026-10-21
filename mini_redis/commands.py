@@ -7,6 +7,7 @@
 """
 
 from mini_redis.hash_map import HashMap
+from mini_redis.pubsub import PubSub, Subscriber
 from mini_redis.store import OutOfMemoryError, Store
 
 # ---- 에러 표준(과제 원문 문구 그대로) ------------------------------------
@@ -127,14 +128,19 @@ def fmt_int(n):
     return "(integer) " + str(n)
 
 
-def fmt_array(items):
-    """목록 답: ``1. "a"`` 처럼 번호를 붙인다. 비면 ``(empty array)``."""
-    if not items:
+def fmt_multi(parts):
+    """이미 모양을 낸 답 조각들에 ``1. `` 번호를 붙인다. 비면 ``(empty array)``."""
+    if not parts:
         return "(empty array)"
     lines = []
-    for i, item in enumerate(items, 1):
-        lines.append(str(i) + ". " + fmt_bulk(item))
+    for i, part in enumerate(parts, 1):
+        lines.append(str(i) + ". " + part)
     return "\n".join(lines)
+
+
+def fmt_array(items):
+    """문자열 목록 답: ``1. "a"`` 처럼 번호를 붙인다. 비면 ``(empty array)``."""
+    return fmt_multi([fmt_bulk(item) for item in items])
 
 
 NIL = "(nil)"
@@ -156,8 +162,10 @@ class _Spec:
 class Session:
     """REPL 한 개가 쓰는 실행기. ``execute(line)`` → 화면에 찍을 문자열(없으면 None)."""
 
-    def __init__(self, store=None):
+    def __init__(self, store=None, pubsub=None):
         self.store = store if store is not None else Store()
+        self.pubsub = pubsub if pubsub is not None else PubSub()
+        self.client = Subscriber("repl")  # 이 REPL 자신 = 구독자 한 명
         self._commands = HashMap()
         self._register("SET", self._cmd_set, 2, 2)
         self._register("GET", self._cmd_get, 1, 1)
@@ -169,6 +177,9 @@ class Session:
         self._register("INFO", self._cmd_info, 0, 1)
         self._register("EXPIRE", self._cmd_expire, 2, 2)
         self._register("TTL", self._cmd_ttl, 1, 1)
+        self._register("PUBLISH", self._cmd_publish, 2, 2)  # 보너스 5
+        self._register("SUBSCRIBE", self._cmd_subscribe, 1, -1)
+        self._register("UNSUBSCRIBE", self._cmd_unsubscribe, 0, -1)
 
     def _register(self, name, handler, min_args, max_args):
         self._commands.put(name, _Spec(handler, min_args, max_args))
@@ -189,9 +200,18 @@ class Session:
             if len(args) < spec.min_args or (spec.max_args >= 0 and len(args) > spec.max_args):
                 raise wrong_arity(name)
             self.store.purge_expired()  # 매 명령 전 힙 맨 위부터 만료 키 정리
-            return spec.handler(args)
+            reply = spec.handler(args)
         except CommandError as exc:
-            return "(error) " + exc.message
+            reply = "(error) " + exc.message
+        return self._with_pushed_messages(reply)
+
+    def _with_pushed_messages(self, reply):
+        """구독 채널로 들어온 메시지가 있으면 답 뒤에 이어 붙인다(보너스 5)."""
+        lines = [reply]
+        for msg in self.client.drain():
+            parts = [fmt_bulk("message"), fmt_bulk(msg.channel), fmt_bulk(msg.payload)]
+            lines.append(fmt_multi(parts))
+        return "\n".join(lines)
 
     # ---- String ---------------------------------------------------------
     def _cmd_set(self, args):
@@ -259,3 +279,24 @@ class Session:
 
     def _cmd_ttl(self, args):
         return fmt_int(self.store.ttl(args[0]))
+
+    # ---- Pub/Sub(보너스 5) -----------------------------------------------
+    def _cmd_publish(self, args):
+        return fmt_int(self.pubsub.publish(args[0], args[1]))
+
+    def _cmd_subscribe(self, args):
+        blocks = []
+        for channel in args:
+            count = self.pubsub.subscribe(self.client, channel)
+            blocks.append(fmt_multi([fmt_bulk("subscribe"), fmt_bulk(channel), fmt_int(count)]))
+        return "\n".join(blocks)
+
+    def _cmd_unsubscribe(self, args):
+        channels = args if args else self.client.channels()
+        if not channels:
+            return fmt_multi([fmt_bulk("unsubscribe"), NIL, fmt_int(0)])
+        blocks = []
+        for channel in channels:
+            count = self.pubsub.unsubscribe(self.client, channel)
+            blocks.append(fmt_multi([fmt_bulk("unsubscribe"), fmt_bulk(channel), fmt_int(count)]))
+        return "\n".join(blocks)
