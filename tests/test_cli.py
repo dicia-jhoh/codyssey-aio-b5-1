@@ -75,7 +75,10 @@ class MainProcessTest(unittest.TestCase):
         self.assertIn("evicted_keys:1", lines)
         self.assertIn('1. "user:2"', lines)
         self.assertIn('2. "user:3"', lines)
-        self.assertEqual(lines[-2], "(integer) 2")  # 실제 시계 — 3초에서 조금 지나 내림 2
+        # 실제 시계라 보통 2.999…초 → 내림 2. 다만 Windows 의 Python 3.12 이하는 monotonic 해상도가
+        # 약 15.6ms 라 파이프로 연달아 넣으면 두 시각이 같아 3.0 → 3 이 될 수 있다. 정확히 2 는
+        # 가짜 시계 테스트(ExampleSessionTest)가 고정한다.
+        self.assertIn(lines[-2], ("(integer) 2", "(integer) 3"))
 
     def test_korean_value_round_trip(self):
         proc = run_main('SET 과일 "사과"\nGET 과일\nINFO memory\nexit\n')
