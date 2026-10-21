@@ -29,10 +29,11 @@ class Message:
 class Subscriber:
     """구독자 한 명 — 우편함(큐)과 구독 중인 채널표."""
 
-    __slots__ = ("name", "inbox", "_channels")
+    __slots__ = ("name", "inbox", "_channels", "hub")
 
     def __init__(self, name):
         self.name = name
+        self.hub = None  # 이 구독자가 속한 PubSub. 채널표가 한 PubSub 기준이라 하나에만 묶는다
         self.inbox = DoublyLinkedList()
         self._channels = HashMap()  # 채널 → 그 채널 구독자 리스트 속 내 노드
 
@@ -56,8 +57,19 @@ class PubSub:
     def __init__(self):
         self._channels = HashMap()
 
+    def _claim(self, subscriber):
+        """구독자를 이 PubSub 에 묶는다. 다른 PubSub 에 이미 묶였으면 ValueError.
+
+        채널표가 PubSub 하나 기준이라, 둘에 걸치면 구독 여부를 잘못 판단한다(OCR 지적 재현 후 반영).
+        """
+        if subscriber.hub is None:
+            subscriber.hub = self
+        elif subscriber.hub is not self:
+            raise ValueError("subscriber belongs to another PubSub")
+
     def subscribe(self, subscriber, channel):
         """구독한다. 이미 구독 중이면 아무 일도 안 한다. 구독 후 그 구독자의 채널 수를 돌려준다."""
+        self._claim(subscriber)
         if not subscriber._channels.contains(channel):
             members = self._channels.get(channel)
             if members is None:
@@ -69,6 +81,7 @@ class PubSub:
 
     def unsubscribe(self, subscriber, channel):
         """구독을 끊는다. 끊은 뒤 그 구독자의 채널 수를 돌려준다."""
+        self._claim(subscriber)
         node = subscriber._channels.get(channel)
         if node is not None:
             members = self._channels.get(channel)

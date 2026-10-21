@@ -28,6 +28,16 @@ class PubSubCoreTest(unittest.TestCase):
         self.assertEqual(got, [("a", "1"), ("b", "2"), ("a", "3")])
         self.assertEqual(self.alice.drain(), [])
 
+    def test_subscriber_cannot_be_shared_between_pubsubs(self):
+        # OCR 지적 재현: 다른 PubSub 에 재사용하면 구독 안 된 채 1 을 돌려주고 unsubscribe 가 죽었다
+        other = PubSub()
+        self.ps.subscribe(self.alice, "ch")
+        with self.assertRaises(ValueError):
+            other.subscribe(self.alice, "ch")
+        with self.assertRaises(ValueError):
+            other.unsubscribe(self.alice, "ch")
+        self.assertEqual(self.ps.publish("ch", "x"), 1)
+
     def test_unsubscribe_removes_only_that_subscriber(self):
         self.ps.subscribe(self.alice, "news")
         self.ps.subscribe(self.bob, "news")
