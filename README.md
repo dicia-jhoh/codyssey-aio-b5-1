@@ -7,7 +7,7 @@
 ![Mission](https://img.shields.io/badge/Mission-B5--1%20%C2%B7%20185008-222222)
 ![Python](https://img.shields.io/badge/Python-3.8%2B%20(3.8.20%20%C2%B7%203.14.8%20tested)-3776AB?logo=python&logoColor=white)
 ![Stdlib](https://img.shields.io/badge/Dependencies-stdlib%20only-6A6A6A)
-![Tests](https://img.shields.io/badge/unittest-78%20passed-2EA44F)
+![Tests](https://img.shields.io/badge/unittest-83%20passed-2EA44F)
 ![Forbidden](https://img.shields.io/badge/dict%20%C2%B7%20set%20%C2%B7%20collections-0%20uses-FF385C)
 ![Bonus](https://img.shields.io/badge/Bonus-2%2F5%20(%232%20%C2%B7%20%235)-FF385C)
 
@@ -55,7 +55,7 @@
 
 - 추가로 설치할 것(라이브러리)은 **없다**. 파이썬에 처음부터 들어 있는 기능만 쓴다(`math`·`time`·`sys` 정도).
 - 이 문서의 명령은 macOS·Linux 기준으로 `python3` 라고 썼다. **Windows 에서는 `python3` 대신 `python` 이라고 친다.**
-- 이 저장소는 Linux 에서 Python **3.14.8** 로 만들고, 같은 테스트를 Python **3.8.20** 에서도 돌려 78개 모두 통과했다.
+- 이 저장소는 Linux 에서 Python **3.14.8** 로 만들고, 같은 테스트를 Python **3.8.20** 에서도 돌려 83개 모두 통과했다.
 
 ## 🚶 따라 하기
 천천히 해도 15분이면 끝난다. 각 단계마다 **칠 것 → 나와야 하는 화면 → 무슨 뜻인지** 순서로 적었다.
@@ -176,14 +176,14 @@
 
 8. **테스트를 돌린다 — 내가 본 화면이 우연이 아니라는 증거.** `exit` 로 끈 뒤 같은 폴더에서 친다.
    ```bash
-   # 자동 테스트 78개 실행
+   # 자동 테스트 83개 실행
    python3 -m unittest
    ```
    👀 마지막이 이렇게 나오면 성공이다(걸린 시간은 컴퓨터마다 다르다).
    ```text
-   ..............................................................................
+   ...................................................................................
    ----------------------------------------------------------------------
-   Ran 78 tests in 0.069s
+   Ran 83 tests in 0.074s
 
    OK
    ```
@@ -233,6 +233,7 @@ flowchart LR
 - 양 끝에 데이터가 없는 **보초 노드**(head·tail)를 둬서 「비었나?」「맨 앞인가?」 분기 없이 포인터 4개만 바꾼다(`_link_after`·`_unlink`).
 - 삽입 메서드는 **만든 노드를 돌려준다**. 저장소가 그 노드를 기억해 두었다가 `move_to_front(node)`·`remove_node(node)` 를 탐색 없이 O(1) 로 부른다. 이게 LRU 가 O(1) 인 이유다.
 - 크기는 셀 때마다 세지 않고 `_size` 카운터로 유지한다.
+- 노드는 자기가 매달린 리스트(`owner`)를 기억한다. 그래서 다른 리스트의 노드나 이미 빠진 노드를 `remove_node`·`move_to_front` 에 넘기면 두 리스트를 망가뜨리는 대신 `ValueError` 로 거부한다(O(1) 확인, OCR 리뷰에서 나온 지적을 재현해 고침 — `test_foreign_node_rejected`).
 
 ### 1-2. 해시맵 — 해시 함수와 체이닝
 > 🧒 이름표 글자를 공식에 넣어 칸 번호를 얻는다. 두 이름이 같은 칸 번호를 받으면(충돌) 그 칸 안에 **줄을 세워** 같이 넣는다.
@@ -414,15 +415,16 @@ sequenceDiagram
 | 자료구조는 독립 모듈 | `doubly_linked_list.py` · `hash_map.py` · `min_heap.py` 세 파일 | [파일 구성](#-파일-구성) |
 | 핵심 클래스·함수에 주석/docstring | 모든 모듈·클래스·공개 메서드에 한국어 docstring | 각 파일 |
 | 네트워크·파일 저장·복잡 자료형·동시성 없음 | `socket`·`open`(쓰기)·`threading` 을 쓰지 않음. String 타입만 | `mini_redis/` 전체 |
-| Python 3.8 이상 | `match`·`list[int]` 같은 3.9+ 문법을 쓰지 않음 | Python 3.8.20 으로 78개 테스트 통과 |
+| Python 3.8 이상 | `match`·`list[int]` 같은 3.9+ 문법을 쓰지 않음 | Python 3.8.20 으로 83개 테스트 통과 |
 
 검사기는 코드를 실행하지 않고 **문법 나무(AST)** 로 읽는다. 그래서 주석·문자열 속 「dict」 라는 글자에는 걸리지 않고, 실제로 아래를 만드는 자리만 잡는다.
 
 - `{}`·`{"a": 1}`·`{1, 2}` 리터럴, 사전·집합 컴프리헨션
 - 이름 `dict`·`set`·`frozenset`·`defaultdict`·`OrderedDict`·`Counter`·`deque`·`ChainMap`, 내장 `hash`·`vars`·`globals`·`locals`
-- `import collections`·`heapq`·`bisect`(힙도 직접 만들었음을 보이려고 함께 막음)
+- `import collections`·`heapq`·`bisect`(힙도 직접 만들었음을 보이려고 함께 막음), `builtins`(`builtins.dict`·`from builtins import dict as d` 같은 우회 차단)
 - `**kwargs` 받기·`f(**d)` 펼치기(둘 다 내부에서 사전을 만든다), `.__dict__`·`.environ` 접근
 
+이름은 일부러 **철자로** 잡는다 — `hash = …` 처럼 내장을 가리는 변수 이름도 걸린다. 내장 사용을 놓치는 것보다 변수 이름 하나 바꾸는 편이 싸서다. 없는 경로를 주면 「0개 검사, 위반 0건」으로 통과하지 않고 종료 코드 2 로 멈춘다.
 검사 범위는 `mini_redis/`·`main.py`·`tests/`·`tools/` 전부이고, 테스트 `tests/test_no_builtin_collections.py` 가 ① 검사기가 위 형태를 정말 잡는지 ② 저장소가 0건인지를 함께 확인한다.
 
 > [!NOTE]
@@ -443,7 +445,7 @@ sequenceDiagram
 │   ├── commands.py                # 파싱·명령표·답 모양·에러 표준
 │   ├── cli.py                     # REPL (mini-redis> 프롬프트)
 │   └── pubsub.py                  # 보너스 5: PUBLISH / SUBSCRIBE
-├── tests/                         # unittest 78개
+├── tests/                         # unittest 83개
 ├── tools/
 │   ├── check_no_builtin_collections.py   # 금지 자료형 AST 검사기
 │   └── demo_structures.py         # 자료구조 시연
