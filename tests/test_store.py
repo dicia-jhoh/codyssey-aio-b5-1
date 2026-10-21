@@ -151,6 +151,23 @@ class TtlTest(unittest.TestCase):
         self.assertIsNone(self.s.get("user:2"))
         self.assertEqual(self.s.ttl("user:2"), -2)
 
+    def test_ttl_never_leaks_negative_when_deadline_passes_mid_call(self):
+        # OCR 지적 재현: _lookup 과 TTL 계산이 시계를 따로 읽어, 그 사이 만료되면 -1 이 나왔다
+        class TickingClock:
+            def __init__(self):
+                self.now = 0.0
+
+            def __call__(self):
+                self.now += 0.6
+                return self.now
+
+        s = Store(clock=TickingClock())
+        s.set("k", "v")
+        s.expire("k", 1)
+        self.assertEqual(s.ttl("k"), -2)
+        self.assertEqual(s.dbsize(), 0)
+        self.assertEqual(s.ttl_heap_size(), 0)
+
     def test_ttl_codes(self):
         self.assertEqual(self.s.ttl("none"), -2)
         self.s.set("k", "v")

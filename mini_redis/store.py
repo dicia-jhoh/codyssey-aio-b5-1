@@ -207,7 +207,14 @@ class Store:
             return -2
         if rec.ttl_node is None:
             return -1
-        return int(math.floor(rec.ttl_node.priority - self._clock()))
+        # 시계를 한 번만 읽어 판단·계산을 같은 시각으로 한다. _lookup 과 여기 사이에 만료 시각이
+        # 지나가면 음수(-1 = "만료 없음")가 새어 나가던 경계(OCR 지적 재현)를 막는다.
+        now = self._clock()
+        if rec.ttl_node.priority <= now:
+            self._delete_record(rec)
+            self.expired_keys += 1
+            return -2
+        return int(math.floor(rec.ttl_node.priority - now))
 
     def ttl_heap_size(self):
         """TTL 힙에 든 엔트리 수(관찰·테스트용)."""
