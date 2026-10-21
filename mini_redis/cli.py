@@ -58,7 +58,7 @@ def _interactive_repl(session):
             print(reply)
 
 
-def main(argv=None):
+def main():
     """프로그램 진입점. 종료 코드를 돌려준다(``sys.exit`` 는 부르는 쪽이 한다)."""
     session = Session()
     try:
