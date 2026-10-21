@@ -7,7 +7,8 @@
     * ``{}``·``{"a": 1}`` 사전 리터럴, ``{1, 2}`` 집합 리터럴, 사전·집합 컴프리헨션
     * 이름 ``dict``·``set``·``frozenset``·``defaultdict``·``OrderedDict``·``Counter``·``deque``·
       ``ChainMap`` 과 내장 ``hash``·``vars``·``globals``·``locals``
-    * ``import collections``·``heapq``·``bisect`` (힙·정렬 삽입도 직접 구현했음을 보이려고 함께 막는다)
+    * ``import collections``·``heapq``·``bisect`` (힙·정렬 삽입도 직접 구현했음을 보이려고 함께 막는다),
+      ``builtins``(``builtins.dict``·별칭 import 우회 방지)
     * ``**kwargs`` 받기·``f(**d)`` 펼치기(둘 다 사전을 만든다), ``.__dict__``·``.environ`` 접근
 
 사용법(저장소 루트에서)::
@@ -15,7 +16,10 @@
     python3 tools/check_no_builtin_collections.py          # 기본: mini_redis/ main.py tests/ tools/
     python3 tools/check_no_builtin_collections.py 파일.py   # 특정 파일만
 
-위반이 0건이면 종료 코드 0, 하나라도 있으면 1.
+위반이 0건이면 종료 코드 0, 하나라도 있으면 1, 없는 경로를 주면 2.
+
+이름 검사는 일부러 **철자 기준**이다. ``hash = ...`` 처럼 내장을 가리는 변수 이름도 잡는다 —
+내장 사용을 놓치는 것보다 변수 이름 하나를 바꾸는 쪽이 싸다.
 """
 
 import ast
@@ -35,8 +39,11 @@ FORBIDDEN_NAMES = (
     "vars",
     "globals",
     "locals",
+    "__builtins__",
 )
-FORBIDDEN_MODULES = ("collections", "heapq", "bisect")
+# builtins 를 import 하면 builtins.dict / from builtins import dict as d 로 이름 검사를 우회할 수 있어
+# 모듈째 막는다(OCR 지적 재현 후 반영).
+FORBIDDEN_MODULES = ("collections", "heapq", "bisect", "builtins")
 FORBIDDEN_ATTRS = ("__dict__", "environ")
 DEFAULT_TARGETS = ("mini_redis", "main.py", "tests", "tools")
 
@@ -92,6 +99,10 @@ def iter_py_files(targets):
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
     targets = args if args else [t for t in DEFAULT_TARGETS if os.path.exists(t)]
+    for target in targets:
+        if not os.path.exists(target):  # 오타 난 경로가 "0개 검사, 위반 0건" 으로 통과하지 않게
+            print("경로 없음: " + target)
+            return 2
     total = 0
     files = 0
     for path in iter_py_files(targets):
