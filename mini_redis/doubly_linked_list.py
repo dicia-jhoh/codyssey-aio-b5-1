@@ -15,14 +15,17 @@ class Node:
     """리스트의 한 칸. 앞(prev)·뒤(next) 칸을 가리키는 포인터와 실제 값(data)을 가진다.
 
     ``__slots__`` 로 필드를 고정해 인스턴스마다 숨은 속성 사전(__dict__)을 만들지 않는다.
+    ``owner`` 는 이 노드가 지금 매달린 리스트(없으면 None)다. 다른 리스트의 노드를 넘겨받아
+    엉뚱한 리스트를 망가뜨리는 일을 O(1) 로 막는다.
     """
 
-    __slots__ = ("prev", "next", "data")
+    __slots__ = ("prev", "next", "data", "owner")
 
     def __init__(self, data=None):
         self.prev = None
         self.next = None
         self.data = data
+        self.owner = None
 
     def __repr__(self):
         return "Node(" + repr(self.data) + ")"
@@ -51,7 +54,13 @@ class DoublyLinkedList:
         node.next = anchor.next
         anchor.next.prev = node
         anchor.next = node
+        node.owner = self
         self._size += 1
+
+    def _check_owned(self, node):
+        """``node`` 가 이 리스트에 매달린 실제 노드인지 확인한다(보초는 owner 가 None)."""
+        if node is None or node.owner is not self:
+            raise ValueError("node is not linked in this list")
 
     def _unlink(self, node):
         """``node`` 를 앞뒤 연결에서 떼어 낸다. O(1)."""
@@ -59,6 +68,7 @@ class DoublyLinkedList:
         node.next.prev = node.prev
         node.prev = None
         node.next = None
+        node.owner = None
         self._size -= 1
 
     # ---- 과제 요구 메서드 ---------------------------------------------
@@ -93,15 +103,15 @@ class DoublyLinkedList:
     def remove_node(self, node):
         """이미 알고 있는 ``node`` 를 리스트에서 뺀다(탐색 없음). O(1).
 
-        이 리스트에 속하지 않은 노드(이미 빠진 노드 포함)를 넘기면 ValueError.
+        이 리스트에 속하지 않은 노드(다른 리스트의 노드·이미 빠진 노드·보초 포함)는 ValueError.
         """
-        if node is None or node.prev is None or node.next is None:
-            raise ValueError("node is not linked in this list")
+        self._check_owned(node)
         self._unlink(node)
         return node.data
 
     def move_to_front(self, node):
         """``node`` 를 맨 앞으로 옮긴다(= 방금 사용함). O(1)."""
+        self._check_owned(node)
         if node.prev is self._head:
             return
         self._unlink(node)

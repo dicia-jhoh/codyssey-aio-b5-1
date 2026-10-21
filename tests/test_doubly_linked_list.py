@@ -61,6 +61,20 @@ class DoublyLinkedListTest(unittest.TestCase):
             self.dll.remove_node(mid)
         self.assertEqual(self.dll.size(), 2)
 
+    def test_foreign_node_rejected(self):
+        # OCR 지적 재현: 다른 리스트의 노드를 넘기면 그 리스트가 망가지고 이쪽 크기만 줄었다
+        other = DoublyLinkedList()
+        self.dll.insert_back("mine")
+        foreign = other.insert_back("theirs")
+        with self.assertRaises(ValueError):
+            self.dll.remove_node(foreign)
+        with self.assertRaises(ValueError):
+            self.dll.move_to_front(foreign)
+        self.assertEqual(self.dll.to_list(), ["mine"])
+        self.assertEqual(self.dll.size(), 1)
+        self.assertEqual(other.to_list(), ["theirs"])
+        self.assertEqual(other.size(), 1)
+
     def test_move_to_front(self):
         a = self.dll.insert_back("a")
         self.dll.insert_back("b")
